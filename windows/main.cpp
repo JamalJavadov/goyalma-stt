@@ -20,6 +20,7 @@ Recorder mic;
 Destination destination;
 std::thread worker;
 std::wstring transcript;
+bool shortcut = false;
 bool recording = false, busy = false, automatic = true, failed = false, discard = false;
 ULONGLONG started = 0;
 HFONT font = nullptr;
@@ -82,7 +83,7 @@ void toggle(HWND w) {
     recording = true;
     started = GetTickCount64();
     updateIcon();
-    RegisterHotKey(w, 1, MOD_NOREPEAT, VK_SPACE);
+    shortcut = RegisterHotKey(w, 1, MOD_NOREPEAT, VK_SPACE) != FALSE;
     SetTimer(w, 2, 1000, nullptr);
     SendMessageW(w, WM_TIMER, 2, 0);
 }
@@ -129,7 +130,8 @@ LRESULT CALLBACK procedure(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
             int seconds = static_cast<int>((GetTickCount64() - started) / 1000);
             if (seconds >= 600) { stop(w); return 0; }
             wchar_t line[128]{};
-            swprintf_s(line, L"Dinləyirəm   %02d:%02d   ·   Space ilə bitir", seconds / 60, seconds % 60);
+            swprintf_s(line, L"Dinləyirəm   %02d:%02d   ·   %ls", seconds / 60, seconds % 60,
+                       shortcut ? L"Space ilə bitir" : L"İkonla bitir");
             show(w, line, false);
         }
         return 0;
@@ -178,18 +180,19 @@ LRESULT CALLBACK procedure(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
     return DefWindowProcW(w, msg, wp, lp);
 }
 
-int test() {
+int test(bool installed) {
     if (audible({}) || audible(std::vector<float>(16000)) ||
         !audible(std::vector<float>(16000, 0.04f))) return 1;
     if (!RegisterHotKey(nullptr, 1, MOD_NOREPEAT, VK_SPACE)) return 2;
     UnregisterHotKey(nullptr, 1);
-    try { recognize(std::vector<float>(16000, 0.04f)); } catch (...) { return 0; }
-    return 3;
+    try { recognize(std::vector<float>(16000, 0.04f)); } catch (...) { return installed ? 3 : 0; }
+    return installed ? 0 : 3;
 }
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR args, int) {
     SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32);
-    if (wcscmp(args, L"--test") == 0) return test();
+    if (wcscmp(args, L"--test") == 0) return test(false);
+    if (wcscmp(args, L"--verify-model") == 0) return test(true);
     if (!IsProcessorFeaturePresent(PF_AVX2_INSTRUCTIONS_AVAILABLE)) {
         MessageBoxW(nullptr, L"AVX2 dəstəyi olan prosessor tələb olunur.", title, MB_ICONERROR);
         return 1;
