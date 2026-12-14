@@ -1,8 +1,14 @@
 # GöyAlma Speech to Text
 
-Azərbaycan dilində lokal diktə. Apple silicon və macOS 14 və ya daha yeni versiya üçün.
+Azərbaycan dilində lokal diktə. Apple silicon (macOS 14+) və AVX2 dəstəkli x64 kompüterlər (Windows 10 2004 və ya daha yeni versiya, Windows 11) üçün.
 
-## İstifadə
+## Windows
+
+[Buraxılışlardan](https://github.com/JamalJavadov/goyalma-stt/releases) Windows-Setup.exe faylını endir və aç. Quraşdırıcı imzasızdır, Windows xəbərdarlıq göstərə bilər. SHA-256 dəyərini yoxla. Ən azı 8 GB RAM və 2 GB boş disk sahəsi tövsiyə olunur. Proqram cari istifadəçi üçün quraşdırılır.
+
+Kursoru mətn sahəsinə qoy. Saatın yanındakı göy alma ikonuna kliklə (gizli ikonlar menyusuna da bax). “Dinləyirəm” görünəndə danış. Space və ya ikinci kliklə bitir. Başqa proqram Space düyməsini tutursa, ikonla bitir. Mətn panoya köçürülür. Redaktor avtomatik yazını dəstəkləmirsə, Ctrl+V bas. Sağ kliklə avtomatik yazını söndürə, mikrofon icazələrini aça və ya yazını ləğv edə bilərsən. Səs və mətn serverə göndərilmir. Windows-un pano tarixçəsində mətn qala bilər.
+
+## macOS
 
 1. DMG-ni aç, tətbiqi Applications qovluğuna köçür və oradan başlat. Lokal quruluş ad hoc imzalıdır. Apple notariat təsdiqi yoxdur.
 2. Menyu sətrində mikrofon işarəsinə sağ klik et. Avtomatik yazı üçün **Accessibility icazəsi** seç və macOS parametrlərində tətbiqi aktivləşdir. Təkcə panoya kopyalamaq üçün bu icazəni verməyə ehtiyac yoxdur.
@@ -33,6 +39,20 @@ The DMG is in build/. The app includes the converted model. CI compiles and sign
 ```
 
 The conversion pins the weights, vocabulary, filter bank and final model by SHA-256. A digest failure stops the build. Remove the affected cached input and retry after checking its source. To uninstall, quit from the menu, remove the app and revoke its permissions.
+
+## Build on Windows x64
+
+Use Visual Studio 2022 with Desktop development with C++, CMake, PowerShell 7, Python 3.11+ with NumPy and Unicode NSIS 3. Run the following from the repository root. The model conversion must produce the exact pinned digest in both clients.
+
+```powershell
+./windows/build.ps1
+python model.py
+$nsis = "${env:ProgramFiles(x86)}\NSIS"
+python windows/make_nsis_lang.py $nsis build/lang
+& "$nsis\makensis.exe" -INPUTCHARSET UTF8 windows/installer.nsi
+```
+
+The output is in build/. The app uses CPU inference. Run the installed executable with --verify-model to check model integrity and perform synthetic inference without capturing the microphone. The installer supports silent installation with /S. Quit from the tray before updating or uninstalling.
 
 ## Credits
 

@@ -1,0 +1,21 @@
+name: Windows
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  Windows:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Build x64 and test
+        shell: pwsh
+        run: ./windows/build.ps1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: GoyAlmaSTT
+          path: build/win/app/GoyAlmaSTT.exe
+          if-no-files-found: error
+          retention-days: 5
