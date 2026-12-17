@@ -4,15 +4,15 @@ RequestExecutionLevel user
 SetCompressor zlib
 CRCCheck force
 Name "GöyAlma Speech to Text"
-Caption "GöyAlma Speech to Text 1.0.0"
+Caption "GöyAlma Speech to Text 1.1.0"
 BrandingText "GöyAlma  ·  itsgoyalma.com"
-OutFile "..\build\GoyAlma-Speech-to-Text-1.0.0-Windows-Setup.exe"
+OutFile "..\build\GoyAlma-Speech-to-Text-1.1.0-Windows-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\GoyAlma Speech to Text"
-VIProductVersion "1.0.0.0"
+VIProductVersion "1.1.1.0"
 VIAddVersionKey /LANG=1068 "ProductName" "GöyAlma Speech to Text"
 VIAddVersionKey /LANG=1068 "CompanyName" "GöyAlma"
 VIAddVersionKey /LANG=1068 "FileDescription" "GöyAlma Speech to Text quraşdırıcısı"
-VIAddVersionKey /LANG=1068 "FileVersion" "1.0.0"
+VIAddVersionKey /LANG=1068 "FileVersion" "1.1.0"
 VIAddVersionKey /LANG=1068 "LegalCopyright" "© 2026 GöyAlma"
 !include "MUI2.nsh"
 !include "x64.nsh"
@@ -61,7 +61,7 @@ Section
   CreateShortcut "$SMPROGRAMS\GöyAlma Speech to Text.lnk" "$INSTDIR\GoyAlmaSTT.exe"
   CreateShortcut "$DESKTOP\GöyAlma Speech to Text.lnk" "$INSTDIR\GoyAlmaSTT.exe"
   WriteRegStr HKCU "${ENTRY}" "DisplayName" "GöyAlma Speech to Text"
-  WriteRegStr HKCU "${ENTRY}" "DisplayVersion" "1.0.0"
+  WriteRegStr HKCU "${ENTRY}" "DisplayVersion" "1.1.0"
   WriteRegStr HKCU "${ENTRY}" "Publisher" "GöyAlma"
   WriteRegStr HKCU "${ENTRY}" "DisplayIcon" "$INSTDIR\GoyAlmaSTT.exe"
   WriteRegStr HKCU "${ENTRY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'

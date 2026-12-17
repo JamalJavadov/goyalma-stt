@@ -12,6 +12,8 @@ final class App: NSObject, NSApplicationDelegate {
     private var target: Target?
     private var busy = false
     private var autoPaste: Bool { !UserDefaults.standard.bool(forKey: "copyOnly") }
+    private let chime: NSSound? = Bundle.main.url(forResource: "ready", withExtension: "wav")
+        .flatMap { NSSound(contentsOf: $0, byReference: true) }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -112,6 +114,8 @@ final class App: NSObject, NSApplicationDelegate {
                     let note = destination.send(text, auto: self.autoPaste)
                     let hint = self.autoPaste && !AXIsProcessTrusted() ? "Avtomatik yazı üçün sağ klik et" : "GöyAlma  ·  Azərbaycan dili"
                     self.overlay.show(note, hint, "checkmark.circle", brief: true)
+                    self.chime?.stop()
+                    self.chime?.play()
                 case .failure(SpeechError.silence): self.message("Nitq eşidilmədi", "Mikrofona yaxınlaşıb yenidən danış")
                 case .failure: self.message("Səs emal olunmadı", "Modeli və tətbiqi yoxla")
                 }

@@ -5,3 +5,4 @@ build/
 *.bin
 *.safetensors
 *.dmg
+!ready.wav

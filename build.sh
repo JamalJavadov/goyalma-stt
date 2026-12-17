@@ -6,7 +6,7 @@ resources="$contents/Resources"
 icons=build/AppIcon.iconset
 mkdir -p "$contents/MacOS" "$resources" "$icons"
 cp Info.plist "$contents/"
-cp LICENSE Whisper-LICENSE Apache-2.0.txt "$resources/"
+cp LICENSE Whisper-LICENSE Apache-2.0.txt ready.wav "$resources/"
 cp build/engine/LICENSE "$resources/whisper.cpp-LICENSE"
 echo 'Whisper Turbo AZ by hasan0v, converted to FP16 GGML. https://huggingface.co/hasan0v/whisper-turbo-az (Apache 2.0)' > "$resources/Model.txt"
 for n in 16 32 128 256 512; do

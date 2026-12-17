@@ -6,14 +6,14 @@ Azərbaycan dilində lokal diktə. Apple silicon (macOS 14+) və AVX2 dəstəkli
 
 [Buraxılışlardan](https://github.com/JamalJavadov/goyalma-stt/releases) Windows-Setup.exe faylını endir və aç. Quraşdırıcı imzasızdır, Windows xəbərdarlıq göstərə bilər. SHA-256 dəyərini yoxla. Ən azı 8 GB RAM və 2 GB boş disk sahəsi tövsiyə olunur. Proqram cari istifadəçi üçün quraşdırılır.
 
-Kursoru mətn sahəsinə qoy. Saatın yanındakı göy alma ikonuna kliklə (gizli ikonlar menyusuna da bax). “Dinləyirəm” görünəndə danış. Space və ya ikinci kliklə bitir. Başqa proqram Space düyməsini tutursa, ikonla bitir. Mətn panoya köçürülür. Redaktor avtomatik yazını dəstəkləmirsə, Ctrl+V bas. Sağ kliklə avtomatik yazını söndürə, mikrofon icazələrini aça və ya yazını ləğv edə bilərsən. Səs və mətn serverə göndərilmir. Windows-un pano tarixçəsində mətn qala bilər.
+Kursoru mətn sahəsinə qoy. Saatın yanındakı göy alma ikonuna kliklə (gizli ikonlar menyusuna da bax). “Dinləyirəm” görünəndə danış. Space və ya ikinci kliklə bitir. Başqa proqram Space düyməsini tutursa, ikonla bitir. Mətn hazır olanda qısa bildiriş səsi çalınır və mətn panoya köçürülür. Redaktor avtomatik yazını dəstəkləmirsə, Ctrl+V bas. Sağ kliklə avtomatik yazını söndürə, mikrofon icazələrini aça və ya yazını ləğv edə bilərsən. Səs və mətn serverə göndərilmir. Windows-un pano tarixçəsində mətn qala bilər.
 
 ## macOS
 
 1. DMG-ni aç, tətbiqi Applications qovluğuna köçür və oradan başlat. Lokal quruluş ad hoc imzalıdır. Apple notariat təsdiqi yoxdur.
 2. Menyu sətrində mikrofon işarəsinə sağ klik et. Avtomatik yazı üçün **Accessibility icazəsi** seç və macOS parametrlərində tətbiqi aktivləşdir. Təkcə panoya kopyalamaq üçün bu icazəni verməyə ehtiyac yoxdur.
 3. Kursoru mətn sahəsinə qoy, mikrofona sol klik et. İlk dəfə mikrofon icazəsini ver. “Dinləyirəm” görünəndə danış.
-4. Space bas və ya işarəyə yenidən klik et. Mətn hazır olanda sistem panosuna köçürülür. Əvvəlki pano məzmunu əvəz olunur. Tətbiq eyni pəncərəni, fokuslanmış sahəni və seçimi yoxlaya bilirsə, avtomatik yazı üçün ⌘V göndərir. Əks halda özün ⌘V bas. Bəzi redaktorlar avtomatik yapışdırmanı məhdudlaşdırır.
+4. Space bas və ya işarəyə yenidən klik et. Mətn hazır olanda qısa bildiriş səsi çalınır və mətn sistem panosuna köçürülür. Əvvəlki pano məzmunu əvəz olunur. Tətbiq eyni pəncərəni, fokuslanmış sahəni və seçimi yoxlaya bilirsə, avtomatik yazı üçün ⌘V göndərir. Əks halda özün ⌘V bas. Bəzi redaktorlar avtomatik yapışdırmanı məhdudlaşdırır.
 
 Yazını silmək üçün dinləmə vaxtı sağ kliklə **Ləğv et** seç. Bir yazı ən çox 10 dəqiqədir. Mac açılanda başlatmaq seçimi sağ klik menyusundadır.
 
