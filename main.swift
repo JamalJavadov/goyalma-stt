@@ -26,6 +26,9 @@ if CommandLine.arguments.dropFirst().first == "--test-ui" {
     print("Space registered:", overlay.spaceRegistered)
     overlay.disarm()
     precondition(!overlay.spaceRegistered)
+    let shortcut = Shortcut()
+    print("Shortcut \(shortcut.title) registered:", shortcut.apply())
+    shortcut.unregister()
     print("Accessibility:", AXIsProcessTrusted())
     print("Microphone:", AVCaptureDevice.authorizationStatus(for: .audio).rawValue)
 } else if CommandLine.arguments.dropFirst().first == "--test" {

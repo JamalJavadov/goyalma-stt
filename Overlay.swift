@@ -65,11 +65,10 @@ final class Overlay: NSPanel {
 
     func arm() {
         var event = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
-        let result = InstallEventHandler(GetApplicationEventTarget(), { _, _, context in
-            if let context {
-                let overlay = Unmanaged<Overlay>.fromOpaque(context).takeUnretainedValue()
-                DispatchQueue.main.async { overlay.onStop?() }
-            }
+        let result = InstallEventHandler(GetApplicationEventTarget(), { _, event, context in
+            guard let event, let context, Shortcut.id(of: event) == 1 else { return OSStatus(eventNotHandledErr) }
+            let overlay = Unmanaged<Overlay>.fromOpaque(context).takeUnretainedValue()
+            DispatchQueue.main.async { overlay.onStop?() }
             return noErr
         }, 1, &event, Unmanaged.passUnretained(self).toOpaque(), &handler)
         let id = EventHotKeyID(signature: 0x47535454, id: 1)

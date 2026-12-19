@@ -6,20 +6,22 @@ Azərbaycan dilində lokal diktə. Apple silicon (macOS 14+) və AVX2 dəstəkli
 
 [Buraxılışlardan](https://github.com/JamalJavadov/goyalma-stt/releases) Windows-Setup.exe faylını endir və aç. Quraşdırıcı imzasızdır, Windows xəbərdarlıq göstərə bilər. SHA-256 dəyərini yoxla. Ən azı 8 GB RAM və 2 GB boş disk sahəsi tövsiyə olunur. Proqram cari istifadəçi üçün quraşdırılır.
 
-Kursoru mətn sahəsinə qoy. Saatın yanındakı göy alma ikonuna kliklə (gizli ikonlar menyusuna da bax). “Dinləyirəm” görünəndə danış. Space və ya ikinci kliklə bitir. Başqa proqram Space düyməsini tutursa, ikonla bitir. Mətn hazır olanda qısa bildiriş səsi çalınır və mətn panoya köçürülür. Redaktor avtomatik yazını dəstəkləmirsə, Ctrl+V bas. Sağ kliklə avtomatik yazını söndürə, mikrofon icazələrini aça və ya yazını ləğv edə bilərsən. Səs və mətn serverə göndərilmir. Windows-un pano tarixçəsində mətn qala bilər.
+Kursoru mətn sahəsinə qoy. Saatın yanındakı göy alma ikonuna kliklə (gizli ikonlar menyusuna da bax). və ya Alt + Space bas. “Dinləyirəm” görünəndə danış. Space, qısayol və ya ikinci kliklə bitir. Başqa proqram Space düyməsini tutursa, ikonla bitir. Mətn hazır olanda qısa bildiriş səsi çalınır və mətn panoya köçürülür. Redaktor avtomatik yazını dəstəkləmirsə, Ctrl+V bas. Sağ kliklə avtomatik yazını söndürə, mikrofon icazələrini aça və ya yazını ləğv edə bilərsən. **Ayarlar…** pəncərəsində qısayolu söndürə və iki düyməsini seçə bilərsən: 1-ci düymə Alt, Ctrl, Shift və ya Win, 2-ci düymə Space, hərf, rəqəm və ya F1–F12. Səs və mətn serverə göndərilmir. Windows-un pano tarixçəsində mətn qala bilər.
 
 ## macOS
 
 1. DMG-ni aç, tətbiqi Applications qovluğuna köçür və oradan başlat. Lokal quruluş ad hoc imzalıdır. Apple notariat təsdiqi yoxdur.
 2. Menyu sətrində mikrofon işarəsinə sağ klik et. Avtomatik yazı üçün **Accessibility icazəsi** seç və macOS parametrlərində tətbiqi aktivləşdir. Təkcə panoya kopyalamaq üçün bu icazəni verməyə ehtiyac yoxdur.
-3. Kursoru mətn sahəsinə qoy, mikrofona sol klik et. İlk dəfə mikrofon icazəsini ver. “Dinləyirəm” görünəndə danış.
-4. Space bas və ya işarəyə yenidən klik et. Mətn hazır olanda qısa bildiriş səsi çalınır və mətn sistem panosuna köçürülür. Əvvəlki pano məzmunu əvəz olunur. Tətbiq eyni pəncərəni, fokuslanmış sahəni və seçimi yoxlaya bilirsə, avtomatik yazı üçün ⌘V göndərir. Əks halda özün ⌘V bas. Bəzi redaktorlar avtomatik yapışdırmanı məhdudlaşdırır.
+3. Kursoru mətn sahəsinə qoy, mikrofona sol klik et və ya ⌥ Option + Space bas. İlk dəfə mikrofon icazəsini ver. “Dinləyirəm” görünəndə danış.
+4. Space və ya qısayolu bas, ya da işarəyə yenidən klik et. Mətn hazır olanda qısa bildiriş səsi çalınır və mətn sistem panosuna köçürülür. Əvvəlki pano məzmunu əvəz olunur. Tətbiq eyni pəncərəni, fokuslanmış sahəni və seçimi yoxlaya bilirsə, avtomatik yazı üçün ⌘V göndərir. Əks halda özün ⌘V bas. Bəzi redaktorlar avtomatik yapışdırmanı məhdudlaşdırır.
+
+Qısayolu dəyişmək üçün sağ klik et və **Ayarlar…** seç. Orada qısayolu söndürə və iki düyməsini seçə bilərsən: 1-ci düymə ⌥ Option, ⌃ Control, ⌘ Command və ya ⇧ Shift, 2-ci düymə Space, hərf, rəqəm və ya F1–F12. Seçilmiş birləşməni başqa proqram tutursa, pəncərə bunu qırmızı yazı ilə göstərir. Qısayol üçün əlavə icazə lazım deyil.
 
 Yazını silmək üçün dinləmə vaxtı sağ kliklə **Ləğv et** seç. Bir yazı ən çox 10 dəqiqədir. Mac açılanda başlatmaq seçimi sağ klik menyusundadır.
 
 ## Privacy and limits
 
-The app processes 16 kHz mono audio in memory. The installed app needs no network, server, account or model download. Space is reserved only while recording. No keyboard stream is captured. The clipboard can be visible to clipboard managers and Universal Clipboard. Avoid dictating secrets. Known secure fields are blocked when accessible. Accessibility permission is optional and powerful. With it enabled, focus checks reduce the risk of pasting elsewhere but cannot make paste atomic. Verify text before sending, especially names, numbers and mixed languages. The explicit command-line audio test below prints its transcript.
+The app processes 16 kHz mono audio in memory. The installed app needs no network, server, account or model download. Space is reserved only while recording. The start shortcut (default ⌥ Option + Space on macOS, Alt + Space on Windows) is a system hot key registered for that one combination. No keyboard stream is captured. The clipboard can be visible to clipboard managers and Universal Clipboard. Avoid dictating secrets. Known secure fields are blocked when accessible. Accessibility permission is optional and powerful. With it enabled, focus checks reduce the risk of pasting elsewhere but cannot make paste atomic. Verify text before sending, especially names, numbers and mixed languages. The explicit command-line audio test below prints its transcript.
 
 ## Build on Apple silicon
 
