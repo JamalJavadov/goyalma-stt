@@ -30,6 +30,7 @@ final class App: NSObject, NSApplicationDelegate {
         shortcut.onPress = { [weak self] in self?.hotKey() }
         shortcut.apply()
         icon()
+        refreshAccess()
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(cancel),
             name: NSWorkspace.willSleepNotification, object: nil)
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(cancel),
@@ -124,11 +125,12 @@ final class App: NSObject, NSApplicationDelegate {
                 self.icon()
                 switch result {
                 case .success(let text):
-                    let note = destination.send(text, auto: self.autoPaste)
-                    let hint = self.autoPaste && !AXIsProcessTrusted() ? "Avtomatik yazı üçün sağ klik et" : "GöyAlma  ·  Azərbaycan dili"
-                    self.overlay.show(note, hint, "checkmark.circle", brief: true)
-                    self.chime?.stop()
-                    self.chime?.play()
+                    destination.send(text, auto: self.autoPaste) { note in
+                        let hint = self.autoPaste && !AXIsProcessTrusted() ? "Avtomatik yazı üçün sağ klik → Accessibility" : "GöyAlma  ·  Azərbaycan dili"
+                        self.overlay.show(note, hint, "checkmark.circle", brief: true)
+                        self.chime?.stop()
+                        self.chime?.play()
+                    }
                 case .failure(SpeechError.silence): self.message("Nitq eşidilmədi", "Mikrofona yaxınlaşıb yenidən danış")
                 case .failure: self.message("Səs emal olunmadı", "Modeli və tətbiqi yoxla")
                 }
@@ -162,6 +164,21 @@ final class App: NSObject, NSApplicationDelegate {
         menu.addItem(.separator())
         item("Çıxış", #selector(quit))
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.minY - 4), in: button)
+    }
+
+    /// Builds before 1.3.0 were signed per build, so a granted Accessibility switch could stay on in
+    /// System Settings while no longer applying. Clear that stale entry once and ask again.
+    private func refreshAccess() {
+        let key = "accessReset130"
+        guard autoPaste, !AXIsProcessTrusted(), !UserDefaults.standard.bool(forKey: key) else { return }
+        UserDefaults.standard.set(true, forKey: key)
+        let reset = Process()
+        reset.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
+        reset.arguments = ["reset", "Accessibility", Bundle.main.bundleIdentifier ?? "com.itsgoyalma.stt"]
+        try? reset.run()
+        reset.waitUntilExit()
+        let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+        _ = AXIsProcessTrustedWithOptions(options)
     }
 
     @objc private func openSettings() { settingsWindow.present() }

@@ -22,6 +22,7 @@ swiftc -O -target arm64-apple-macos14.0 -import-objc-header build/engine/include
   -I build/engine/ggml/include ./*.swift build/static/src/libwhisper.a \
   build/static/ggml/src/*.a build/static/ggml/src/*/*.a -lc++ -framework Accelerate \
   -framework Metal -framework MetalKit -o "$contents/MacOS/GoyAlmaSTT"
-codesign --force --sign - "$app"
+# Fixed designated requirement: macOS keeps the Accessibility and microphone grants across updates.
+codesign --force --sign - -r='designated => identifier "com.itsgoyalma.stt"' "$app"
 codesign --verify --strict "$app"
 "$contents/MacOS/GoyAlmaSTT" --test

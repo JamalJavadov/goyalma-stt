@@ -6,7 +6,7 @@ codesign --verify --strict "build/$app"
 stage=$(mktemp -d build/stage.XXXXXX)
 cp -cR "build/$app" "$stage/"
 ln -s /Applications "$stage/Applications"
-image=build/GoyAlma-Speech-to-Text-1.2.0-macOS.dmg
+image=build/GoyAlma-Speech-to-Text-1.3.0-macOS.dmg
 hdiutil create -fs HFS+ -volname "GöyAlma Speech to Text" -srcfolder "$stage" -format ULFO "$image"
 hdiutil verify "$image"
 rm -rf "$stage"
