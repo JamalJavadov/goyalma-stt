@@ -6,6 +6,12 @@ final class App: NSObject, NSApplicationDelegate {
     private let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let overlay = Overlay()
     private let recognizer = Recognizer()
+    private let shortcut = Shortcut()
+    private lazy var settingsWindow: SettingsWindow = {
+        let window = SettingsWindow(shortcut: shortcut)
+        window.onChange = { [weak self] in self?.icon(self?.recorder == nil ? "mic.fill" : "stop.circle.fill") }
+        return window
+    }()
     private let queue = DispatchQueue(label: "az.speech", qos: .userInitiated)
     private var timer: Timer?
     private var recorder: Recorder?
@@ -21,6 +27,8 @@ final class App: NSObject, NSApplicationDelegate {
         status.button?.action = #selector(click)
         status.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         overlay.onStop = { [weak self] in self?.stop() }
+        shortcut.onPress = { [weak self] in self?.hotKey() }
+        shortcut.apply()
         icon()
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(cancel),
             name: NSWorkspace.willSleepNotification, object: nil)
@@ -33,7 +41,12 @@ final class App: NSObject, NSApplicationDelegate {
         image?.isTemplate = true
         status.button?.image = image
         status.button?.contentTintColor = recorder == nil ? nil : .systemRed
-        status.button?.toolTip = recorder == nil ? "GöyAlma STT · Sol klik — danış, sağ klik — seçimlər" : "Space · Bitir"
+        let start = shortcut.enabled && shortcut.registered ? "Sol klik və ya \(shortcut.title) — danış" : "Sol klik — danış"
+        status.button?.toolTip = recorder == nil ? "GöyAlma STT · \(start), sağ klik — seçimlər" : "Space · Bitir"
+    }
+
+    private func hotKey() {
+        if recorder != nil { stop() } else if !busy { begin() }
     }
 
     @objc private func click() {
@@ -137,8 +150,10 @@ final class App: NSObject, NSApplicationDelegate {
             item("Bitir və yaz", #selector(stop))
             item("Ləğv et", #selector(cancel))
         } else {
-            item("Sol kliklə başla, Space ilə bitir", nil)
+            let start = shortcut.enabled && shortcut.registered ? "Sol klik və ya \(shortcut.title) ilə başla" : "Sol kliklə başla"
+            item(start + ", Space ilə bitir", nil)
             menu.addItem(.separator())
+            item("Ayarlar…", #selector(openSettings))
             item("Kursora avtomatik yaz", #selector(toggle), checked: autoPaste)
             item("Accessibility icazəsi…", #selector(access))
             item("Mikrofon icazəsi…", #selector(micSettings))
@@ -148,6 +163,8 @@ final class App: NSObject, NSApplicationDelegate {
         item("Çıxış", #selector(quit))
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.minY - 4), in: button)
     }
+
+    @objc private func openSettings() { settingsWindow.present() }
 
     @objc private func toggle() {
         UserDefaults.standard.set(autoPaste, forKey: "copyOnly")

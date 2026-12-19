@@ -26,8 +26,20 @@ if CommandLine.arguments.dropFirst().first == "--test-ui" {
     print("Space registered:", overlay.spaceRegistered)
     overlay.disarm()
     precondition(!overlay.spaceRegistered)
+    let shortcut = Shortcut()
+    print("Shortcut \(shortcut.title) registered:", shortcut.apply())
+    shortcut.unregister()
     print("Accessibility:", AXIsProcessTrusted())
     print("Microphone:", AVCaptureDevice.authorizationStatus(for: .audio).rawValue)
+} else if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--snapshot-settings" {
+    _ = NSApplication.shared
+    let shortcut = Shortcut()
+    shortcut.apply()
+    let view = SettingsWindow(shortcut: shortcut).window!.contentView!
+    view.appearance = NSAppearance(named: .aqua)
+    let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+    view.cacheDisplay(in: view.bounds, to: rep)
+    try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: CommandLine.arguments[2]))
 } else if CommandLine.arguments.dropFirst().first == "--test" {
     do { try smokeTest() } catch { print("Failed:", error); exit(1) }
 } else {
