@@ -11,7 +11,7 @@ Kursoru mətn sahəsinə qoy. Saatın yanındakı göy alma ikonuna kliklə (giz
 ## macOS
 
 1. DMG-ni aç, tətbiqi Applications qovluğuna köçür və oradan başlat. Lokal quruluş ad hoc imzalıdır. Apple notariat təsdiqi yoxdur.
-2. Menyu sətrində mikrofon işarəsinə sağ klik et. Avtomatik yazı üçün **Accessibility icazəsi** seç və macOS parametrlərində tətbiqi aktivləşdir. Təkcə panoya kopyalamaq üçün bu icazəni verməyə ehtiyac yoxdur.
+2. Menyu sətrində mikrofon işarəsinə sağ klik et. Avtomatik yazı üçün **Accessibility icazəsi** seç və macOS parametrlərində tətbiqi aktivləşdir. Təkcə panoya kopyalamaq üçün bu icazəni verməyə ehtiyac yoxdur. 1.3.0-dan başlayaraq icazə yeniləmələrdən sonra da qalır. Köhnə versiyadan keçəndə tətbiq köhnə icazəni bir dəfə sıfırlayır və yenidən soruşur.
 3. Kursoru mətn sahəsinə qoy, mikrofona sol klik et və ya ⌥ Option + Space bas. İlk dəfə mikrofon icazəsini ver. “Dinləyirəm” görünəndə danış.
 4. Space və ya qısayolu bas, ya da işarəyə yenidən klik et. Mətn hazır olanda qısa bildiriş səsi çalınır və mətn sistem panosuna köçürülür. Əvvəlki pano məzmunu əvəz olunur. Tətbiq eyni pəncərəni, fokuslanmış sahəni və seçimi yoxlaya bilirsə, avtomatik yazı üçün ⌘V göndərir. Əks halda özün ⌘V bas. Bəzi redaktorlar avtomatik yapışdırmanı məhdudlaşdırır.
 
