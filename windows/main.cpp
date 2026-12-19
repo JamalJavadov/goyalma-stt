@@ -1,5 +1,6 @@
 #include <windows.h>
 #include <shellapi.h>
+#include <mmsystem.h>
 #include <algorithm>
 #include <thread>
 #include <fstream>
@@ -143,7 +144,10 @@ LRESULT CALLBACK procedure(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         if (discard) ShowWindow(w, SW_HIDE);
         else if (failed) show(w, L"Modeli və boş yaddaşı yoxla");
         else if (transcript.empty()) show(w, L"Nitq eşidilmədi");
-        else show(w, destination.deliver(w, api.Get(), transcript, automatic));
+        else {
+            show(w, destination.deliver(w, api.Get(), transcript, automatic));
+            PlaySoundW(MAKEINTRESOURCEW(201), GetModuleHandleW(nullptr), SND_RESOURCE | SND_ASYNC | SND_NODEFAULT);
+        }
         transcript.clear();
         destination = {};
         return 0;
