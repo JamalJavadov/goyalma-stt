@@ -2,8 +2,12 @@ name: Verify published installer
 on:
   workflow_dispatch:
     inputs:
+      version:
+        description: Release version, for example 1.4.0
+        required: true
+        type: string
       sha256:
-        description: SHA-256 of the reviewed v1.0.0 installer
+        description: SHA-256 of the reviewed installer
         required: true
         type: string
 permissions:
@@ -17,11 +21,13 @@ jobs:
         shell: pwsh
         env:
           EXPECTED: ${{ inputs.sha256 }}
+          VERSION: ${{ inputs.version }}
         run: |
           $ErrorActionPreference = "Stop"
           if ($env:EXPECTED -notmatch '^[0-9a-f]{64}$') { throw 'Invalid digest' }
+          if ($env:VERSION -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid version' }
           $file = "$env:RUNNER_TEMP\setup.exe"
-          curl.exe -fsSL --retry 3 'https://github.com/JamalJavadov/goyalma-stt/releases/download/v1.0.0/GoyAlma-Speech-to-Text-1.0.0-Windows-Setup.exe' -o $file
+          curl.exe -fsSL --retry 3 "https://github.com/JamalJavadov/goyalma-stt/releases/download/v$env:VERSION/GoyAlma-Speech-to-Text-$env:VERSION-Windows-Setup.exe" -o $file
           if ($LASTEXITCODE -or (Get-FileHash $file).Hash -ne $env:EXPECTED) { throw 'Digest' }
           if ((Start-Process $file -ArgumentList '/S' -PassThru -Wait).ExitCode) { throw 'Install' }
           $dir = "$env:LOCALAPPDATA\Programs\GoyAlma Speech to Text"

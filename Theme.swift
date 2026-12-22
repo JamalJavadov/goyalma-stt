@@ -32,9 +32,9 @@ struct Keycap: View {
             .padding(.horizontal, large ? 15 : 8)
             .frame(height: large ? 38 : 22)
             .background(RoundedRectangle(cornerRadius: large ? 9 : 6, style: .continuous)
-                .fill(LinearGradient(colors: [Theme.hex(0x2A3D68), Theme.raised], startPoint: .top, endPoint: .bottom)))
+                .fill(LinearGradient(colors: [Theme.hex(0x2A3D68), Theme.raised], startPoint: .top, endPoint: .bottom))
+                .shadow(color: .black.opacity(0.45), radius: 0, y: large ? 2.5 : 1.5))
             .overlay(RoundedRectangle(cornerRadius: large ? 9 : 6, style: .continuous).strokeBorder(Theme.hex(0xDCEAFF, 0.24)))
-            .shadow(color: .black.opacity(0.45), radius: 0, y: large ? 2.5 : 1.5)
     }
 }
 
