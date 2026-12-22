@@ -18,12 +18,20 @@ import SwiftUI
         window = controller.window!
         keep += [controller, model]
     } else if state.hasPrefix("menu") {
-        let menu = App.buildMenu(App(), recording: state == "menu-recording", shortcut: "⌥ Option + Space", autoPaste: true, launch: false)
+        let owner = App()
+        let menu = App.buildMenu(owner, recording: state == "menu-recording", shortcut: "⌥ Option + Space", autoPaste: true, launch: false)
         menu.appearance = NSAppearance(named: .darkAqua)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-            print("ready"); fflush(stdout)
-            menu.popUp(positioning: nil, at: NSPoint(x: 700, y: 800), in: nil)
-            exit(0)
+        menu.autoenablesItems = false
+        // A plain backdrop, so the translucent menu shows nothing from the desktop behind it.
+        let backdrop = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 420, height: 320), styleMask: .borderless, backing: .buffered, defer: false)
+        backdrop.backgroundColor = NSColor(Theme.base)
+        backdrop.center()
+        backdrop.orderFrontRegardless()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            let screen = NSScreen.screens[0].frame.height, f = backdrop.frame
+            print("\(Int(f.minX)),\(Int(screen - f.maxY)),\(Int(f.width)),\(Int(f.height))"); fflush(stdout)
+            DispatchQueue.global().asyncAfter(deadline: .now() + 1.2) { exit(0) }
+            menu.popUp(positioning: nil, at: NSPoint(x: f.minX + 70, y: f.maxY - 50), in: nil)
         }
         app.run()
         return

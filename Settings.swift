@@ -210,11 +210,17 @@ struct SettingsView: View {
             Spacer()
             Text("Versiya \(Self.version)")
             Text("·")
-            Link("GitHub", destination: URL(string: "https://github.com/JamalJavadov/goyalma-stt")!).foregroundStyle(Theme.sky)
+            link("GitHub", "https://github.com/JamalJavadov/goyalma-stt")
             Text("·")
-            Link("itsgoyalma.com", destination: URL(string: "https://itsgoyalma.com")!).foregroundStyle(Theme.sky)
+            link("itsgoyalma.com", "https://itsgoyalma.com")
         }
         .font(.system(size: 12)).foregroundStyle(Theme.muted).padding(.horizontal, 4)
+    }
+
+    @ViewBuilder private func link(_ title: String, _ address: String) -> some View {
+        if Self.picture { Text(title).foregroundStyle(Theme.sky) } else {
+            Link(title, destination: URL(string: address)!).foregroundStyle(Theme.sky)
+        }
     }
 
     private func bind(_ path: ReferenceWritableKeyPath<SettingsModel, Bool>, _ change: @escaping (SettingsModel) -> Void) -> Binding<Bool> {

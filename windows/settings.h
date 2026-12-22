@@ -155,8 +155,8 @@ private:
         put(secondButton, 304, 330, 236, 36);
         put(automaticBox, 498, 424, 42, 25);
         put(microphoneButton, 434, 478, 106, 30);
-        put(githubButton, 392, 531, 48, 24);
-        put(siteButton, 458, 531, 98, 24);
+        put(githubButton, 402, 531, 44, 24);
+        put(siteButton, 464, 531, 92, 24);
     }
 
     /// Background shared by the window and its controls, so rounded corners blend in.
@@ -232,8 +232,8 @@ private:
 
         c.icon(Icon::lock, 34, 542, hex(muted), 0.72f);
         c.write(L"Səs və mətn bu kompüterdə qalır", RectF(46, 532, 230, 21), 12.5f, muted);
-        c.write(L"Versiya " APP_VERSION L"   ·", RectF(270, 532, 118, 21), 12.5f, muted, false, 2);
-        c.write(L"·", RectF(440, 532, 18, 21), 12.5f, muted, false, 1);
+        c.write(L"Versiya " APP_VERSION L"   ·", RectF(270, 532, 126, 21), 12.5f, muted, false, 2);
+        c.write(L"·", RectF(448, 532, 18, 21), 12.5f, muted, false, 1);
         HICON logo = static_cast<HICON>(LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(101), IMAGE_ICON, px(50), px(50), 0));
         g.Flush(FlushIntentionSync);
         if (logo) {
@@ -315,7 +315,8 @@ private:
         case WM_NOTIFY: {
             auto draw = reinterpret_cast<NMCUSTOMDRAW*>(lp);
             if (draw->hdr.code != static_cast<UINT>(NM_CUSTOMDRAW)) break;
-            if (draw->dwDrawStage != CDDS_PREPAINT) return CDRF_SKIPDEFAULT;
+            // Buttons announce the erase stage first; skipping the default there also skips the paint stage.
+            if (draw->dwDrawStage != CDDS_PREERASE && draw->dwDrawStage != CDDS_PREPAINT) return CDRF_DODEFAULT;
             self->control(draw->hdc, draw->hdr.hwndFrom, draw->uItemState);
             return CDRF_SKIPDEFAULT;
         }

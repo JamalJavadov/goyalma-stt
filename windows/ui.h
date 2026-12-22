@@ -127,7 +127,9 @@ struct Canvas {
             break;
         case Icon::lock:
             g.FillPath(&brush, rounded(RectF(-5, -1, 10, 8), 1.8f).get());
-            g.DrawArc(&pen, RectF(-3, -7, 6, 8), 180, 180);
+            g.DrawArc(&pen, RectF(-3, -8, 6, 7), 180, 180);
+            g.DrawLine(&pen, -3.0f, -4.5f, -3.0f, 0.0f);
+            g.DrawLine(&pen, 3.0f, -4.5f, 3.0f, 0.0f);
             break;
         }
         g.Restore(state);
