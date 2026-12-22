@@ -7,6 +7,8 @@
 #include <vector>
 using Microsoft::WRL::ComPtr;
 
+enum class Outcome { typed, copied, failed };
+
 struct Destination {
     HWND window = nullptr;
     HWND focus = nullptr;
@@ -51,8 +53,8 @@ struct Destination {
         return false;
     }
 
-    const wchar_t* deliver(HWND owner, IUIAutomation* api, const std::wstring& text, bool automatic) {
-        const wchar_t* fail = L"Panoya köçürmək alınmadı";
+    Outcome deliver(HWND owner, IUIAutomation* api, const std::wstring& text, bool automatic) {
+        const auto fail = Outcome::failed;
         auto size = (text.size() + 1) * sizeof(wchar_t);
         auto mem = GlobalAlloc(GMEM_MOVEABLE, size);
         auto data = mem ? GlobalLock(mem) : nullptr;
@@ -65,7 +67,7 @@ struct Destination {
         bool ok = EmptyClipboard() && SetClipboardData(CF_UNICODETEXT, mem);
         CloseClipboard();
         if (!ok) { GlobalFree(mem); return fail; }
-        const wchar_t* copied = L"Kopyalandı  ·  Ctrl + V";
+        const auto copied = Outcome::copied;
         if (!automatic) return copied;
         // A click on the tray icon (or our menu) moves the foreground to the taskbar or to this app.
         // Give it back to the window where dictation started; Windows restores its focused control.
@@ -93,6 +95,6 @@ struct Destination {
             if (i >= 2) keys[i].ki.dwFlags = KEYEVENTF_KEYUP;
         }
         if (GetForegroundWindow() != window) return copied;
-        return SendInput(4, keys, sizeof(INPUT)) == 4 ? L"Mətn yazıldı" : copied;
+        return SendInput(4, keys, sizeof(INPUT)) == 4 ? Outcome::typed : copied;
     }
 };

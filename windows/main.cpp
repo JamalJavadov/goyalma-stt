@@ -11,11 +11,14 @@
 #include <vector>
 #include "destination.h"
 #include "recorder.h"
+#define APP_VERSION L"1.4.0"
+#include "settings.h"
+using ui::Phase;
 
 bool audible(const std::vector<float>&);
 std::wstring recognize(const std::vector<float>&);
 
-constexpr UINT trayEvent = WM_APP + 1, complete = WM_APP + 2;
+constexpr UINT trayEvent = WM_APP + 1, complete = WM_APP + 2, showSettings = WM_APP + 4;
 const UINT restart = RegisterWindowMessageW(L"TaskbarCreated");
 constexpr auto title = L"GöyAlma Speech to Text";
 NOTIFYICONDATAW tray{};
@@ -27,7 +30,7 @@ std::wstring transcript;
 bool shortcut = false;
 bool recording = false, busy = false, automatic = true, failed = false, discard = false;
 ULONGLONG started = 0;
-HFONT font = nullptr;
+ui::Hud hud;
 
 struct Choice { const wchar_t* name; UINT value; };
 const Choice modifierChoices[] = {{L"Alt", MOD_ALT}, {L"Ctrl", MOD_CONTROL}, {L"Shift", MOD_SHIFT}, {L"Win", MOD_WIN}};
@@ -49,8 +52,8 @@ std::vector<Choice> keyChoices() {
 }
 bool hotkeyOn = true, hotkeyActive = false;
 UINT hotkeyMod = MOD_ALT, hotkeyKey = VK_SPACE;
-HWND settingsWindow = nullptr, mainWindow = nullptr;
-HFONT uiFont = nullptr;
+HWND mainWindow = nullptr;
+SettingsWindow settings;
 constexpr auto settingsKey = L"Software\\GoyAlmaSTT";
 
 const wchar_t* modifierName(UINT value) {
@@ -93,20 +96,61 @@ void updateIcon(bool create = false) {
     Shell_NotifyIconW(create ? NIM_ADD : NIM_MODIFY, &tray);
 }
 
-void show(HWND w, const wchar_t* text, bool brief = true) {
-    KillTimer(w, 1);
-    SetWindowTextW(w, text);
+/// Paints the panel into a per-pixel-alpha layered window: smooth corners at any scale.
+void drawHud(HWND w) {
+    UINT dpi = GetDpiForWindow(w);
     POINT cursor{};
     GetCursorPos(&cursor);
-    MONITORINFO screen{sizeof screen};
-    GetMonitorInfoW(MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY), &screen);
-    auto r = screen.rcWork;
-    int scale = static_cast<int>(GetDpiForWindow(w));
-    int width = MulDiv(380, scale, 96), height = MulDiv(64, scale, 96);
-    SetWindowPos(w, HWND_TOPMOST, (r.left + r.right - width) / 2, r.bottom - height - 28,
-                 width, height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
-    InvalidateRect(w, nullptr, TRUE);
+    static POINT corner{};
+    static UINT anchored = 0;
+    HMONITOR monitor = MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY);
+    int width = MulDiv(ui::hudWidth, static_cast<int>(dpi), 96), height = MulDiv(ui::hudHeight, static_cast<int>(dpi), 96);
+    // Keep the panel still while it is visible; choose the screen only when it appears.
+    if (!IsWindowVisible(w) || anchored != dpi) {
+        MONITORINFO screen{sizeof screen};
+        GetMonitorInfoW(monitor, &screen);
+        corner = {(screen.rcWork.left + screen.rcWork.right - width) / 2, screen.rcWork.bottom - height - MulDiv(24, static_cast<int>(dpi), 96)};
+        SetWindowPos(w, HWND_TOPMOST, corner.x, corner.y, width, height, SWP_NOACTIVATE);
+        anchored = dpi;
+        if (GetDpiForWindow(w) != dpi) { drawHud(w); return; }
+    }
+    BITMAPINFO info{};
+    info.bmiHeader = {sizeof info.bmiHeader, width, -height, 1, 32, BI_RGB, 0, 0, 0, 0, 0};
+    void* pixels = nullptr;
+    HDC screen = GetDC(nullptr), dc = CreateCompatibleDC(screen);
+    HBITMAP bitmap = CreateDIBSection(screen, &info, DIB_RGB_COLORS, &pixels, nullptr, 0);
+    if (bitmap) {
+        auto old = SelectObject(dc, bitmap);
+        {
+            Gdiplus::Bitmap image(width, height, width * 4, PixelFormat32bppPARGB, static_cast<BYTE*>(pixels));
+            Gdiplus::Graphics graphics(&image);
+            ui::drawHud(graphics, hud, dpi / 96.0f);
+        }
+        SIZE size{width, height};
+        POINT origin{};
+        BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+        UpdateLayeredWindow(w, screen, &corner, &size, dc, &origin, 0, &blend, ULW_ALPHA);
+        SelectObject(dc, old);
+        DeleteObject(bitmap);
+    }
+    DeleteDC(dc);
+    ReleaseDC(nullptr, screen);
+}
+
+void show(HWND w, Phase phase, const wchar_t* title_, const wchar_t* detail = L"", bool brief = true) {
+    KillTimer(w, 1);
+    KillTimer(w, 3);
+    hud.phase = phase;
+    hud.title = title_;
+    hud.detail = detail;
+    SetWindowTextW(w, detail[0] ? (hud.title + L". " + detail).c_str() : title_);
+    drawHud(w);
+    SetWindowPos(w, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    NotifyWinEvent(EVENT_SYSTEM_ALERT, w, OBJID_WINDOW, CHILDID_SELF);
     if (brief) SetTimer(w, 1, 3300, nullptr);
+    BOOL motion = TRUE;
+    SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &motion, 0);
+    if (phase == Phase::working && motion) SetTimer(w, 3, 33, nullptr);
 }
 
 void openSettings();
@@ -119,11 +163,11 @@ void stop(HWND w, bool cancel = false) {
     auto samples = mic.finish();
     updateIcon();
     if (cancel) { destination = {}; ShowWindow(w, SW_HIDE); return; }
-    if (!audible(samples)) { destination = {}; show(w, L"Nitq eşidilmədi"); return; }
+    if (!audible(samples)) { destination = {}; show(w, Phase::problem, L"Nitq eşidilmədi", L"Mikrofona yaxınlaşıb yenidən danış"); return; }
     busy = true;
     discard = false;
     updateIcon();
-    show(w, L"Mətn hazırlanır…", false);
+    show(w, Phase::working, L"Mətn hazırlanır…", L"Bu kompüterdə, internetsiz", false);
     try {
         worker = std::thread([w, audio = std::move(samples)] {
             failed = false;
@@ -134,7 +178,7 @@ void stop(HWND w, bool cancel = false) {
     } catch (...) {
         busy = false;
         updateIcon();
-        show(w, L"Emal baş tutmadı");
+        show(w, Phase::problem, L"Səs emal olunmadı", L"Yenidən cəhd et");
     }
 }
 
@@ -142,115 +186,78 @@ void toggle(HWND w) {
     if (busy) return;
     if (recording) { stop(w); return; }
     destination = Destination::capture(api.Get());
-    if (destination.secure) { show(w, L"Şifrə sahəsi · Başqa sahə seç"); return; }
-    if (!mic.start(w)) { show(w, L"Mikrofonu və icazələri yoxla"); return; }
+    if (destination.secure) { show(w, Phase::problem, L"Şifrə sahəsi", L"Başqa mətn sahəsi seç"); return; }
+    if (!mic.start(w)) { show(w, Phase::problem, L"Mikrofon açılmadı", L"Mikrofonu və icazəni yoxla"); return; }
     recording = true;
     started = GetTickCount64();
     updateIcon();
     shortcut = RegisterHotKey(w, 1, MOD_NOREPEAT, VK_SPACE) != FALSE;
-    SetTimer(w, 2, 1000, nullptr);
-    SendMessageW(w, WM_TIMER, 2, 0);
+    hud.levels = {};
+    hud.seconds = 0;
+    hud.finish = shortcut ? L"Space" : L"İkon";
+    show(w, Phase::listening, L"Dinləyirəm", L"", false);
+    SetTimer(w, 2, 66, nullptr);
 }
 
-void refreshSettings() {
-    if (!settingsWindow) return;
-    bool on = IsDlgButtonChecked(settingsWindow, 10) == BST_CHECKED;
-    EnableWindow(GetDlgItem(settingsWindow, 11), on);
-    EnableWindow(GetDlgItem(settingsWindow, 12), on);
-    std::wstring text;
-    if (!hotkeyOn) text = L"Qısayol söndürülüb. Saatın yanındakı ikona kliklə başla.";
-    else if (hotkeyActive) text = shortcutTitle() + L" bas: danışmağa başla. Yenidən bas və ya Space: bitir.";
-    else text = shortcutTitle() + L" başqa proqramda istifadə olunur. Başqa düymə seç.";
-    SetDlgItemTextW(settingsWindow, 13, text.c_str());
+void setAutomatic(bool on) {
+    automatic = on;
+    writeSetting(L"Paste", on);
 }
 
-void settingsChanged() {
-    hotkeyOn = IsDlgButtonChecked(settingsWindow, 10) == BST_CHECKED;
-    auto first = SendDlgItemMessageW(settingsWindow, 11, CB_GETCURSEL, 0, 0);
-    auto second = SendDlgItemMessageW(settingsWindow, 12, CB_GETCURSEL, 0, 0);
-    if (first >= 0 && first < 4) hotkeyMod = modifierChoices[first].value;
+/// Key list under a field. Letters, digits and F keys sit in their own columns.
+void chooseKey(bool first) {
+    HMENU m = CreatePopupMenu();
     auto keys = keyChoices();
-    if (second >= 0 && second < static_cast<LRESULT>(keys.size())) hotkeyKey = keys[second].value;
+    if (first) for (int i = 0; i < 4; ++i)
+        AppendMenuW(m, MF_STRING | (modifierChoices[i].value == hotkeyMod ? MF_CHECKED : 0), i + 1, modifierChoices[i].name);
+    else for (size_t i = 0; i < keys.size(); ++i)
+        AppendMenuW(m, MF_STRING | (keys[i].value == hotkeyKey ? MF_CHECKED : 0) |
+                    (i == 3 || i == 16 || i == 29 || i == 39 ? MF_MENUBARBREAK : 0), i + 1, keys[i].name);
+    RECT r{};
+    GetWindowRect(GetDlgItem(settings.window, first ? SettingsWindow::firstButton : SettingsWindow::secondButton), &r);
+    int id = TrackPopupMenu(m, TPM_RETURNCMD | TPM_LEFTBUTTON, r.left, r.bottom + 4, 0, settings.window, nullptr);
+    DestroyMenu(m);
+    if (!id) return;
+    if (first) hotkeyMod = modifierChoices[id - 1].value; else hotkeyKey = keys[id - 1].value;
+}
+
+void settingsAction(int id) {
+    switch (id) {
+    case SettingsWindow::shortcutBox: hotkeyOn = !hotkeyOn; break;
+    case SettingsWindow::firstButton: chooseKey(true); break;
+    case SettingsWindow::secondButton: chooseKey(false); break;
+    case SettingsWindow::automaticBox: setAutomatic(!automatic); settings.refresh(); return;
+    case SettingsWindow::microphoneButton:
+        ShellExecuteW(nullptr, L"open", L"ms-settings:privacy-microphone", nullptr, nullptr, SW_SHOW); return;
+    case SettingsWindow::githubButton:
+        ShellExecuteW(nullptr, L"open", L"https://github.com/JamalJavadov/goyalma-stt", nullptr, nullptr, SW_SHOW); return;
+    case SettingsWindow::siteButton:
+        ShellExecuteW(nullptr, L"open", L"https://itsgoyalma.com", nullptr, nullptr, SW_SHOW); return;
+    }
     writeSetting(L"ShortcutOn", hotkeyOn);
     writeSetting(L"ShortcutModifier", hotkeyMod);
     writeSetting(L"ShortcutKey", hotkeyKey);
     applyShortcut(mainWindow);
     updateIcon();
-    refreshSettings();
-}
-
-LRESULT CALLBACK settingsProcedure(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
-    switch (msg) {
-    case WM_COMMAND:
-        if ((LOWORD(wp) == 10 && HIWORD(wp) == BN_CLICKED) ||
-            ((LOWORD(wp) == 11 || LOWORD(wp) == 12) && HIWORD(wp) == CBN_SELCHANGE)) settingsChanged();
-        if (LOWORD(wp) == IDOK || LOWORD(wp) == IDCANCEL || LOWORD(wp) == 14) DestroyWindow(w);
-        return 0;
-    case WM_CTLCOLORSTATIC: {
-        auto dc = reinterpret_cast<HDC>(wp);
-        bool warning = reinterpret_cast<HWND>(lp) == GetDlgItem(w, 13) && hotkeyOn && !hotkeyActive;
-        SetTextColor(dc, warning ? RGB(178, 58, 72) : GetSysColor(COLOR_WINDOWTEXT));
-        SetBkColor(dc, GetSysColor(COLOR_WINDOW));
-        return reinterpret_cast<LRESULT>(GetSysColorBrush(COLOR_WINDOW));
-    }
-    case WM_DESTROY:
-        settingsWindow = nullptr;
-        return 0;
-    }
-    return DefWindowProcW(w, msg, wp, lp);
+    settings.refresh();
 }
 
 void openSettings() {
-    if (settingsWindow) { SetForegroundWindow(settingsWindow); return; }
-    HINSTANCE instance = GetModuleHandleW(nullptr);
-    UINT dpi = GetDpiForSystem();
-    auto px = [dpi](int v) { return MulDiv(v, static_cast<int>(dpi), 96); };
-    RECT frame{0, 0, px(440), px(230)};
-    AdjustWindowRectExForDpi(&frame, WS_CAPTION | WS_SYSMENU, FALSE, 0, dpi);
-    int width = frame.right - frame.left, height = frame.bottom - frame.top;
-    settingsWindow = CreateWindowExW(0, L"GoyAlmaSettingsWindow", L"GöyAlma Speech to Text · Ayarlar",
-        WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU, (GetSystemMetrics(SM_CXSCREEN) - width) / 2,
-        (GetSystemMetrics(SM_CYSCREEN) - height) / 2, width, height, nullptr, nullptr, instance, nullptr);
-    if (!settingsWindow) return;
-    if (uiFont) DeleteObject(uiFont);
-    uiFont = CreateFontW(-MulDiv(10, static_cast<int>(dpi), 72), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
-                         DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
-    auto add = [&](const wchar_t* cls, const wchar_t* text, DWORD style, int x, int y, int cx, int cy, int id) {
-        HWND c = CreateWindowExW(0, cls, text, WS_CHILD | WS_VISIBLE | style, px(x), px(y), px(cx), px(cy),
-                                 settingsWindow, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), instance, nullptr);
-        SendMessageW(c, WM_SETFONT, reinterpret_cast<WPARAM>(uiFont), TRUE);
-        return c;
-    };
-    add(L"STATIC", L"Qısayol", 0, 24, 18, 390, 22, 0);
-    add(L"BUTTON", L"Qısayolla başlat və bitir", BS_AUTOCHECKBOX | WS_TABSTOP, 24, 46, 390, 24, 10);
-    add(L"STATIC", L"1-ci düymə", 0, 24, 80, 170, 20, 0);
-    add(L"STATIC", L"2-ci düymə", 0, 246, 80, 170, 20, 0);
-    HWND first = add(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 24, 102, 170, 300, 11);
-    add(L"STATIC", L"+", SS_CENTER, 196, 105, 48, 22, 0);
-    HWND second = add(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 246, 102, 170, 300, 12);
-    add(L"STATIC", L"", 0, 24, 140, 392, 40, 13);
-    add(L"BUTTON", L"Bağla", BS_DEFPUSHBUTTON | WS_TABSTOP, 316, 188, 100, 30, 14);
-    for (int i = 0; i < 4; ++i) {
-        SendMessageW(first, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(modifierChoices[i].name));
-        if (modifierChoices[i].value == hotkeyMod) SendMessageW(first, CB_SETCURSEL, i, 0);
-    }
-    auto keys = keyChoices();
-    for (size_t i = 0; i < keys.size(); ++i) {
-        SendMessageW(second, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(keys[i].name));
-        if (keys[i].value == hotkeyKey) SendMessageW(second, CB_SETCURSEL, i, 0);
-    }
-    CheckDlgButton(settingsWindow, 10, hotkeyOn ? BST_CHECKED : BST_UNCHECKED);
-    refreshSettings();
-    ShowWindow(settingsWindow, SW_SHOW);
-    SetForegroundWindow(settingsWindow);
+    settings.state = [] { return SettingsState{hotkeyOn, hotkeyActive, automatic, modifierName(hotkeyMod), keyName(hotkeyKey)}; };
+    settings.action = settingsAction;
+    settings.open(GetModuleHandleW(nullptr));
 }
 
 void menu(HWND w) {
     HMENU m = CreatePopupMenu();
-    if (recording) AppendMenuW(m, MF_STRING, 1, L"Yazını ləğv et");
-    AppendMenuW(m, MF_STRING | (automatic ? MF_CHECKED : 0), 2, L"Kursora avtomatik yaz");
-    AppendMenuW(m, MF_STRING, 3, L"Mikrofon icazələri");
-    AppendMenuW(m, MF_STRING, 5, L"Ayarlar…");
+    if (recording) {
+        AppendMenuW(m, MF_STRING, 6, L"Bitir və yaz");
+        AppendMenuW(m, MF_STRING, 1, L"Ləğv et");
+    } else {
+        AppendMenuW(m, MF_STRING | (automatic ? MF_CHECKED : 0), 2, L"Kursora avtomatik yaz");
+        AppendMenuW(m, MF_STRING, 5, L"Ayarlar…");
+        SetMenuDefaultItem(m, 5, FALSE);
+    }
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(m, busy ? MF_GRAYED : MF_STRING, 4, L"Çıxış");
     POINT p{};
@@ -260,12 +267,8 @@ void menu(HWND w) {
     DestroyMenu(m);
     PostMessageW(w, WM_NULL, 0, 0);
     if (id == 1) stop(w, true);
-    if (id == 2) {
-        automatic = !automatic;
-        DWORD value = automatic;
-        RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\GoyAlmaSTT", L"Paste", REG_DWORD, &value, sizeof value);
-    }
-    if (id == 3) ShellExecuteW(nullptr, L"open", L"ms-settings:privacy-microphone", nullptr, nullptr, SW_SHOW);
+    if (id == 6) stop(w);
+    if (id == 2) { setAutomatic(!automatic); settings.refresh(); }
     if (id == 4 && !busy) DestroyWindow(w);
     if (id == 5) openSettings();
 }
@@ -278,7 +281,10 @@ LRESULT CALLBACK procedure(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         if (lp == WM_RBUTTONUP) menu(w);
         return 0;
     case WM_APP + 3:
-        if (recording && !mic.refill()) { stop(w, true); show(w, L"Mikrofon bağlantısı kəsildi"); }
+        if (recording && !mic.refill()) { stop(w, true); show(w, Phase::problem, L"Mikrofon bağlantısı kəsildi", L"Mikrofonu yoxla"); }
+        return 0;
+    case showSettings:
+        openSettings();
         return 0;
     case WM_HOTKEY:
         if (wp == 1) stop(w);
@@ -289,10 +295,15 @@ LRESULT CALLBACK procedure(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         if (wp == 2 && recording) {
             int seconds = static_cast<int>((GetTickCount64() - started) / 1000);
             if (seconds >= 600) { stop(w); return 0; }
-            wchar_t line[128]{};
-            swprintf_s(line, L"Dinləyirəm   %02d:%02d   ·   %ls", seconds / 60, seconds % 60,
-                       shortcut ? L"Space ilə bitir" : L"İkonla bitir");
-            show(w, line, false);
+            hud.seconds = seconds;
+            std::rotate(hud.levels.begin(), hud.levels.begin() + 1, hud.levels.end());
+            // Speech peaks sit around 0.02-0.5; the square root keeps quiet voices visible.
+            hud.levels.back() = std::min(1.0f, std::sqrt(mic.level()) * 1.35f);
+            drawHud(w);
+        }
+        if (wp == 3) {
+            if (!busy) KillTimer(w, 3);
+            else { hud.turn = std::fmod(hud.turn + 11.0f, 360.0f); drawHud(w); }
         }
         return 0;
     case complete:
@@ -301,33 +312,19 @@ LRESULT CALLBACK procedure(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         busy = false;
         updateIcon();
         if (discard) ShowWindow(w, SW_HIDE);
-        else if (failed) show(w, L"Modeli və boş yaddaşı yoxla");
-        else if (transcript.empty()) show(w, L"Nitq eşidilmədi");
+        else if (failed) show(w, Phase::problem, L"Səs emal olunmadı", L"Boş yaddaşı yoxla, proqramı yenidən aç");
+        else if (transcript.empty()) show(w, Phase::problem, L"Nitq eşidilmədi", L"Mikrofona yaxınlaşıb yenidən danış");
         else {
-            show(w, destination.deliver(w, api.Get(), transcript, automatic));
+            switch (destination.deliver(w, api.Get(), transcript, automatic)) {
+            case Outcome::typed: show(w, Phase::done, L"Mətn yazıldı", L"Panoda da var: Ctrl + V"); break;
+            case Outcome::copied: show(w, Phase::done, L"Mətn kopyalandı", L"Yapışdırmaq üçün Ctrl + V bas"); break;
+            case Outcome::failed: show(w, Phase::problem, L"Kopyalama alınmadı", L"Yenidən cəhd et"); break;
+            }
             PlaySoundW(MAKEINTRESOURCEW(201), GetModuleHandleW(nullptr), SND_RESOURCE | SND_ASYNC | SND_NODEFAULT);
         }
         transcript.clear();
         destination = {};
         return 0;
-    case WM_PAINT: {
-        PAINTSTRUCT ps{};
-        HDC dc = BeginPaint(w, &ps);
-        RECT rect{};
-        GetClientRect(w, &rect);
-        auto brush = CreateSolidBrush(RGB(13, 31, 75));
-        FillRect(dc, &rect, brush);
-        DeleteObject(brush);
-        auto old = SelectObject(dc, font);
-        SetBkMode(dc, TRANSPARENT);
-        SetTextColor(dc, RGB(245, 250, 255));
-        wchar_t line[160]{};
-        GetWindowTextW(w, line, 160);
-        DrawTextW(dc, line, -1, &rect, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
-        SelectObject(dc, old);
-        EndPaint(w, &ps);
-        return 0;
-    }
     case WM_POWERBROADCAST:
         if (wp == PBT_APMSUSPEND) { stop(w, true); discard = true; }
         return TRUE;
@@ -336,7 +333,7 @@ LRESULT CALLBACK procedure(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_DESTROY:
         UnregisterHotKey(w, 2);
-        if (settingsWindow) DestroyWindow(settingsWindow);
+        if (settings.window) DestroyWindow(settings.window);
         stop(w, true);
         Shell_NotifyIconW(NIM_DELETE, &tray);
         PostQuitMessage(0);
@@ -355,6 +352,48 @@ int test(bool installed) {
     return installed ? 0 : 3;
 }
 
+/// `--preview <folder>`: writes every window and state as PNG with sample values. Touches no settings.
+int preview(const std::wstring& folder) {
+    CreateDirectoryW(folder.c_str(), nullptr);
+    struct { const wchar_t* name; Phase phase; const wchar_t* title; const wchar_t* detail; } states[] = {
+        {L"listening", Phase::listening, L"Dinləyirəm", L""},
+        {L"working", Phase::working, L"Mətn hazırlanır…", L"Bu kompüterdə, internetsiz"},
+        {L"done", Phase::done, L"Mətn yazıldı", L"Panoda da var: Ctrl + V"},
+        {L"copied", Phase::done, L"Mətn kopyalandı", L"Yapışdırmaq üçün Ctrl + V bas"},
+        {L"silent", Phase::problem, L"Nitq eşidilmədi", L"Mikrofona yaxınlaşıb yenidən danış"},
+        {L"secure", Phase::problem, L"Şifrə sahəsi", L"Başqa mətn sahəsi seç"},
+        {L"start", Phase::note, L"GöyAlma hazırdır", L"Saatın yanındakı göy almaya bax"}};
+    bool ok = true;
+    for (auto& s : states) {
+        ui::Hud sample;
+        sample.phase = s.phase;
+        sample.title = s.title;
+        sample.detail = s.detail;
+        sample.seconds = 12;
+        sample.turn = 250;
+        for (int i = 0; i < ui::bars; ++i)
+            sample.levels[i] = std::sqrt(std::abs(std::sin(i * 0.55f) * std::cos(i * 0.21f)) * 0.42f + 0.01f) * 1.35f;
+        Gdiplus::Bitmap image(ui::hudWidth * 3, ui::hudHeight * 3, PixelFormat32bppPARGB);
+        { Gdiplus::Graphics graphics(&image); ui::drawHud(graphics, sample, 3); }
+        ok &= ui::savePng(image, folder + L"\\" + s.name + L".png");
+    }
+    struct { const wchar_t* name; SettingsState state; } windows[] = {
+        {L"window", {}}, {L"window-conflict", {true, false, true}}, {L"window-off", {false, true, false}}};
+    for (auto& s : windows) {
+        SettingsWindow sample;
+        sample.state = [&s] { return s.state; };
+        sample.action = [](int) {};
+        ok &= sample.open(GetModuleHandleW(nullptr), 288) && sample.picture(folder + L"\\" + s.name + L".png");
+        if (sample.window) DestroyWindow(sample.window);
+    }
+    SettingsWindow live;
+    live.state = [] { return SettingsState{}; };
+    live.action = [](int) {};
+    ok &= live.open(GetModuleHandleW(nullptr), 96) && live.photo(folder + L"\\live.png");
+    if (live.window) DestroyWindow(live.window);
+    return ok ? 0 : 5;
+}
+
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR args, int) {
     SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (wcscmp(args, L"--test") == 0) return test(false);
@@ -363,9 +402,23 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR args, int) {
         MessageBoxW(nullptr, L"AVX2 dəstəyi olan prosessor tələb olunur.", title, MB_ICONERROR);
         return 1;
     }
-    auto mutex = CreateMutexW(nullptr, FALSE, L"Local\\GoyAlmaSTT1");
-    if (!mutex || GetLastError() == ERROR_ALREADY_EXISTS) return 0;
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    ULONG_PTR graphics = 0;
+    Gdiplus::GdiplusStartupInput startup;
+    if (Gdiplus::GdiplusStartup(&graphics, &startup, nullptr) != Gdiplus::Ok) return 1;
+    if (wcsncmp(args, L"--preview ", 10) == 0) return preview(args + 10);
+    auto mutex = CreateMutexW(nullptr, FALSE, L"Local\\GoyAlmaSTT1");
+    if (!mutex) return 0;
+    if (GetLastError() == ERROR_ALREADY_EXISTS) {
+        // Opening the app again shows the window of the copy that is already running.
+        if (HWND running = FindWindowW(L"GoyAlmaSpeechWindow", nullptr)) {
+            DWORD process = 0;
+            GetWindowThreadProcessId(running, &process);
+            AllowSetForegroundWindow(process);
+            PostMessageW(running, showSettings, 0, 0);
+        }
+        return 0;
+    }
     if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) return 1;
     CoCreateInstance(CLSID_CUIAutomation, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&api));
     DWORD value = 1, size = sizeof value;
@@ -377,41 +430,34 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR args, int) {
     wc.lpszClassName = L"GoyAlmaSpeechWindow";
     wc.hIcon = LoadIconW(instance, MAKEINTRESOURCEW(101));
     if (!RegisterClassW(&wc)) return 1;
-    WNDCLASSW sc{};
-    sc.hInstance = instance;
-    sc.lpfnWndProc = settingsProcedure;
-    sc.lpszClassName = L"GoyAlmaSettingsWindow";
-    sc.hIcon = wc.hIcon;
-    sc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    sc.hbrBackground = GetSysColorBrush(COLOR_WINDOW);
-    if (!RegisterClassW(&sc)) return 1;
     loadShortcut();
-    HWND w = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST,
+    HWND w = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST | WS_EX_LAYERED,
         wc.lpszClassName, title, WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, instance, nullptr);
     if (!w) return 1;
     mainWindow = w;
     applyShortcut(w);
-    font = CreateFontW(-MulDiv(14, GetDpiForWindow(w), 72), 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE,
-                       FALSE, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
     tray.cbSize = sizeof tray;
     tray.hWnd = w;
     tray.uID = 1;
     tray.uFlags = NIF_ICON | NIF_TIP | NIF_MESSAGE;
     tray.uCallbackMessage = trayEvent;
     updateIcon(true);
-    show(w, L"GöyAlma hazırdır  ·  Saatın yanına bax");
+    show(w, Phase::note, L"GöyAlma hazırdır", L"Saatın yanındakı göy almaya bax");
+    if (!readSetting(L"Welcomed", 0)) {
+        writeSetting(L"Welcomed", 1);
+        openSettings();
+    }
     MSG msg{};
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
-        if (settingsWindow && IsDialogMessageW(settingsWindow, &msg)) continue;
+        if (settings.window && IsDialogMessageW(settings.window, &msg)) continue;
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }
     if (worker.joinable()) worker.join();
-    DeleteObject(font);
-    if (uiFont) DeleteObject(uiFont);
     destination = {};
     api.Reset();
     CoUninitialize();
+    Gdiplus::GdiplusShutdown(graphics);
     CloseHandle(mutex);
     return 0;
 }

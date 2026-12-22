@@ -1,5 +1,7 @@
 import Cocoa
 
+enum Outcome { case typed, copied, failed }
+
 /// Where dictation started: the frontmost app and, when Accessibility exposes it, its focused field.
 struct Target {
     private let app = NSWorkspace.shared.frontmostApplication
@@ -49,14 +51,13 @@ struct Target {
             .intersection([.maskCommand, .maskAlternate, .maskControl, .maskShift, .maskSecondaryFn]).isEmpty
     }
 
-    /// Copies the text, then pastes it with ⌘V into the field that had focus. Calls back with a status line.
-    func send(_ text: String, auto: Bool, done: @escaping (String) -> Void) {
+    /// Copies the text, then pastes it with ⌘V into the field that had focus. Calls back with what happened.
+    func send(_ text: String, auto: Bool, done: @escaping (Outcome) -> Void) {
         let board = NSPasteboard.general
         board.clearContents()
-        guard board.setString(text, forType: .string) else { done("Kopyalama alınmadı"); return }
-        let copied = "Kopyalandı  ·  ⌘V"
-        guard auto else { done(copied); return }
-        guard AXIsProcessTrusted() else { done(copied); return }
+        guard board.setString(text, forType: .string) else { done(.failed); return }
+        guard auto else { done(.copied); return }
+        guard AXIsProcessTrusted() else { done(.copied); return }
         let deadline = Date().addingTimeInterval(1.5)
         func attempt() {
             // Wait until the keys of the stop shortcut are released, or ⌥ would turn ⌘V into ⌥⌘V.
@@ -64,16 +65,16 @@ struct Target {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.05, execute: attempt)
                 return
             }
-            guard unchanged(), board.string(forType: .string) == text else { done(copied); return }
+            guard unchanged(), board.string(forType: .string) == text else { done(.copied); return }
             let source = CGEventSource(stateID: .combinedSessionState)
             source?.localEventsSuppressionInterval = 0
             guard let down = CGEvent(keyboardEventSource: source, virtualKey: 9, keyDown: true),
-                  let up = CGEvent(keyboardEventSource: source, virtualKey: 9, keyDown: false) else { done(copied); return }
+                  let up = CGEvent(keyboardEventSource: source, virtualKey: 9, keyDown: false) else { done(.copied); return }
             down.flags = .maskCommand
             up.flags = .maskCommand
             down.post(tap: .cghidEventTap)
             up.post(tap: .cghidEventTap)
-            done("Mətn yazıldı")
+            done(.typed)
         }
         // Give the pasteboard a moment so the target app reads the new text.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.08, execute: attempt)
