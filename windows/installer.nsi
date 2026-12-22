@@ -4,26 +4,27 @@ RequestExecutionLevel user
 SetCompressor zlib
 CRCCheck force
 Name "GöyAlma Speech to Text"
-Caption "GöyAlma Speech to Text 1.3.0"
+Caption "GöyAlma Speech to Text 1.4.0"
 BrandingText "GöyAlma  ·  itsgoyalma.com"
-OutFile "..\build\GoyAlma-Speech-to-Text-1.3.0-Windows-Setup.exe"
+OutFile "..\build\GoyAlma-Speech-to-Text-1.4.0-Windows-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\GoyAlma Speech to Text"
-VIProductVersion "1.3.0.0"
+VIProductVersion "1.4.0.0"
 VIAddVersionKey /LANG=1068 "ProductName" "GöyAlma Speech to Text"
 VIAddVersionKey /LANG=1068 "CompanyName" "GöyAlma"
 VIAddVersionKey /LANG=1068 "FileDescription" "GöyAlma Speech to Text quraşdırıcısı"
-VIAddVersionKey /LANG=1068 "FileVersion" "1.3.0"
+VIAddVersionKey /LANG=1068 "FileVersion" "1.4.0"
 VIAddVersionKey /LANG=1068 "LegalCopyright" "© 2026 GöyAlma"
 !include "MUI2.nsh"
 !include "x64.nsh"
 !define MUI_ICON "icon.ico"
 !define MUI_UNICON "icon.ico"
+!define MUI_WELCOMEFINISHPAGE_BITMAP "setup.bmp"
 !define MUI_WELCOMEPAGE_TITLE "GöyAlma Speech to Text"
 !define MUI_WELCOMEPAGE_TEXT "Azərbaycan dilində danış, mətnə çevir.$\r$\n$\r$\nSəs bu kompüterdə emal olunur. Dil modeli quraşdırıcıya daxildir.$\r$\n$\r$\nWindows 10 və ya 11, x64, AVX2, ən azı 8 GB RAM və 2 GB boş disk sahəsi tövsiyə olunur.$\r$\n$\r$\nProqram açıqdırsa, əvvəlcə saatın yanındakı ikonun menyusundan bağla."
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_TITLE "GöyAlma hazırdır"
-!define MUI_FINISHPAGE_TEXT "Kursoru mətn sahəsinə qoy. Saatın yanındakı göy alma ikonuna kliklə və danış. Bitirmək üçün Space bas. Mətn avtomatik yazılmasa, Ctrl + V ilə yapışdır.$\r$\n$\r$\nİkon görünmürsə, gizli ikonlar menyusuna bax."
+!define MUI_FINISHPAGE_TEXT "Kursoru mətn sahəsinə qoy, Alt + Space bas və danış. Bitirmək üçün Space bas. Mətn avtomatik yazılmasa, Ctrl + V ilə yapışdır.$\r$\n$\r$\nSaatın yanındakı göy alma ikonuna klik də yazını başladır. İkon görünmürsə, gizli ikonlar menyusuna bax."
 !define MUI_FINISHPAGE_RUN "$INSTDIR\GoyAlmaSTT.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "Proqramı indi aç"
 !insertmacro MUI_PAGE_FINISH
@@ -61,7 +62,7 @@ Section
   CreateShortcut "$SMPROGRAMS\GöyAlma Speech to Text.lnk" "$INSTDIR\GoyAlmaSTT.exe"
   CreateShortcut "$DESKTOP\GöyAlma Speech to Text.lnk" "$INSTDIR\GoyAlmaSTT.exe"
   WriteRegStr HKCU "${ENTRY}" "DisplayName" "GöyAlma Speech to Text"
-  WriteRegStr HKCU "${ENTRY}" "DisplayVersion" "1.3.0"
+  WriteRegStr HKCU "${ENTRY}" "DisplayVersion" "1.4.0"
   WriteRegStr HKCU "${ENTRY}" "Publisher" "GöyAlma"
   WriteRegStr HKCU "${ENTRY}" "DisplayIcon" "$INSTDIR\GoyAlmaSTT.exe"
   WriteRegStr HKCU "${ENTRY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'

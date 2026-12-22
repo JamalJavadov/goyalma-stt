@@ -11,3 +11,4 @@ cmake --build build/win --config Release --target GoyAlmaSTT --parallel 4
 if ($LASTEXITCODE) { throw 'Compile' }
 $exe = Resolve-Path build/win/app/GoyAlmaSTT.exe
 if ((Start-Process $exe -ArgumentList '--test' -PassThru -Wait).ExitCode) { throw 'Smoke tests' }
+if ((Start-Process $exe -ArgumentList '--preview build\preview' -PassThru -Wait).ExitCode) { throw 'Window previews' }

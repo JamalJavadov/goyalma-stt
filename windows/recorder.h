@@ -2,6 +2,8 @@
 #include <windows.h>
 #include <mmsystem.h>
 #include <array>
+#include <atomic>
+#include <cstdlib>
 #include <vector>
 #include <mutex>
 
@@ -25,6 +27,9 @@ class Recorder {
         std::lock_guard lock(self.gate);
         auto* pcm = reinterpret_cast<const short*>(h.lpData);
         auto count = std::min(h.dwBytesRecorded, h.dwBufferLength) / sizeof(short);
+        int loudest = 0;
+        for (size_t i = 0; i < count; ++i) loudest = std::max(loudest, std::abs(static_cast<int>(pcm[i])));
+        self.peak = loudest / 32768.0f;
         for (size_t i = 0; i < count && self.audio.size() < 16000 * 600; ++i)
             self.audio.push_back(pcm[i] / 32768.0f);
         // Never call waveIn functions from this callback.
@@ -32,10 +37,14 @@ class Recorder {
         if (self.running) PostMessageW(self.window, WM_APP + 3, 0, 0);
     }
     HWND window = nullptr;
+    std::atomic<float> peak{0};
 public:
+    float level() const { return peak; }
+
     bool start(HWND owner) {
         window = owner;
         failed = false;
+        peak = 0;
         audio.clear();
         audio.reserve(16000 * 600);
         WAVEFORMATEX format{WAVE_FORMAT_PCM, 1, 16000, 32000, 2, 16, 0};

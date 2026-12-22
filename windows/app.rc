@@ -3,8 +3,8 @@
 102 ICON "record.ico"
 201 WAVE "../ready.wav"
 1 VERSIONINFO
-FILEVERSION 1,3,0,0
-PRODUCTVERSION 1,3,0,0
+FILEVERSION 1,4,0,0
+PRODUCTVERSION 1,4,0,0
 FILEOS VOS_NT_WINDOWS32
 FILETYPE VFT_APP
 BEGIN
@@ -14,8 +14,8 @@ BEGIN
   BEGIN
    VALUE "CompanyName", "G\366yAlma"
    VALUE "FileDescription", "G\366yAlma Speech to Text"
-   VALUE "ProductVersion", "1.3.0"
-   VALUE "FileVersion", "1.3.0"
+   VALUE "ProductVersion", "1.4.0"
+   VALUE "FileVersion", "1.4.0"
   END
  END
  BLOCK "VarFileInfo"

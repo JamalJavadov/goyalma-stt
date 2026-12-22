@@ -7,11 +7,9 @@ final class App: NSObject, NSApplicationDelegate {
     private let overlay = Overlay()
     private let recognizer = Recognizer()
     private let shortcut = Shortcut()
-    private lazy var settingsWindow: SettingsWindow = {
-        let window = SettingsWindow(shortcut: shortcut)
-        window.onChange = { [weak self] in self?.icon(self?.recorder == nil ? "mic.fill" : "stop.circle.fill") }
-        return window
-    }()
+    private let settingsModel = SettingsModel()
+    private lazy var settingsWindow = SettingsWindow(model: settingsModel)
+    private var accessTimer: Timer?
     private let queue = DispatchQueue(label: "az.speech", qos: .userInitiated)
     private var timer: Timer?
     private var recorder: Recorder?
@@ -30,11 +28,24 @@ final class App: NSObject, NSApplicationDelegate {
         shortcut.onPress = { [weak self] in self?.hotKey() }
         shortcut.apply()
         icon()
-        refreshAccess()
+        connectSettings()
+        if UserDefaults.standard.bool(forKey: "welcomed") { refreshAccess() } else {
+            // A menu bar app shows nothing on first launch, so open the window that explains it.
+            UserDefaults.standard.set(true, forKey: "welcomed")
+            UserDefaults.standard.set(true, forKey: "accessReset130")
+            if autoPaste && !AXIsProcessTrusted() { resetAccess() }
+            openSettings()
+        }
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(cancel),
             name: NSWorkspace.willSleepNotification, object: nil)
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(cancel),
             name: NSWorkspace.sessionDidResignActiveNotification, object: nil)
+    }
+
+    /// Opening the app again from Finder or Launchpad shows its window.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        openSettings()
+        return false
     }
 
     private func icon(_ name: String = "mic.fill") {
@@ -62,19 +73,19 @@ final class App: NSObject, NSApplicationDelegate {
 
     private func begin() {
         let destination = Target()
-        guard !destination.secure else { message("Şifrə sahəsi", "Başqa mətn sahəsi seç"); return }
+        guard !destination.secure else { message("Şifrə sahəsi", "Başqa mətn sahəsi seç", .problem); return }
         switch AVCaptureDevice.authorizationStatus(for: .audio) {
         case .authorized:
             let mic = Recorder()
             do { try mic.start() }
-            catch { message("Mikrofon açılmadı", "Səs girişini yoxla"); return }
+            catch { message("Mikrofon açılmadı", "Səs girişini yoxla", .problem); return }
             target = destination
             recorder = mic
             icon("stop.circle.fill")
-            overlay.show("Dinləyirəm", "00:00   ·   Space ilə bitir", "waveform")
+            overlay.show(.listening, "Dinləyirəm")
             overlay.arm()
             let start = ProcessInfo.processInfo.systemUptime
-            timer = Timer.scheduledTimer(withTimeInterval: 0.12, repeats: true) { [weak self] _ in
+            timer = Timer.scheduledTimer(withTimeInterval: 0.07, repeats: true) { [weak self] _ in
                 guard let self, let mic = self.recorder else { return }
                 let elapsed = Int(ProcessInfo.processInfo.systemUptime - start)
                 self.overlay.tick(elapsed, mic.level)
@@ -92,8 +103,8 @@ final class App: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func message(_ title: String, _ detail: String) {
-        overlay.show(title, detail, "info.circle", brief: true)
+    private func message(_ title: String, _ detail: String, _ phase: Phase = .note) {
+        overlay.show(phase, title, detail, brief: true)
     }
 
     @objc private func cancel() {
@@ -114,10 +125,10 @@ final class App: NSObject, NSApplicationDelegate {
 
     @objc private func stop() {
         guard let destination = target else { return }
-        guard let samples = finish() else { icon(); message("Səs alınmadı", "Mikrofonu yoxla"); return }
+        guard let samples = finish() else { icon(); message("Səs alınmadı", "Mikrofonu yoxla", .problem); return }
         busy = true
         icon("ellipsis.circle")
-        overlay.show("Mətn hazırlanır…", "Azərbaycan dili  ·  Lokal", "text.alignleft")
+        overlay.show(.working, "Mətn hazırlanır…", "Bu Mac-də, internetsiz")
         queue.async {
             let result = Result { try self.recognizer.run(samples) }
             DispatchQueue.main.async {
@@ -125,14 +136,20 @@ final class App: NSObject, NSApplicationDelegate {
                 self.icon()
                 switch result {
                 case .success(let text):
-                    destination.send(text, auto: self.autoPaste) { note in
-                        let hint = self.autoPaste && !AXIsProcessTrusted() ? "Avtomatik yazı üçün sağ klik → Accessibility" : "GöyAlma  ·  Azərbaycan dili"
-                        self.overlay.show(note, hint, "checkmark.circle", brief: true)
+                    destination.send(text, auto: self.autoPaste) { outcome in
+                        switch outcome {
+                        case .typed: self.overlay.show(.done, "Mətn yazıldı", "Panoda da var: ⌘V", brief: true)
+                        case .copied:
+                            let blocked = self.autoPaste && !AXIsProcessTrusted()
+                            self.overlay.show(.done, "Mətn kopyalandı", blocked ? "⌘V bas. Avtomatik yazı üçün icazə ver"
+                                              : "Yapışdırmaq üçün ⌘V bas", brief: true)
+                        case .failed: self.overlay.show(.problem, "Kopyalama alınmadı", "Yenidən cəhd et", brief: true)
+                        }
                         self.chime?.stop()
                         self.chime?.play()
                     }
-                case .failure(SpeechError.silence): self.message("Nitq eşidilmədi", "Mikrofona yaxınlaşıb yenidən danış")
-                case .failure: self.message("Səs emal olunmadı", "Modeli və tətbiqi yoxla")
+                case .failure(SpeechError.silence): self.message("Nitq eşidilmədi", "Mikrofona yaxınlaşıb yenidən danış", .problem)
+                case .failure: self.message("Səs emal olunmadı", "Tətbiqi yenidən aç", .problem)
                 }
             }
         }
@@ -140,30 +157,42 @@ final class App: NSObject, NSApplicationDelegate {
 
     private func menu() {
         guard let button = status.button else { return }
+        Self.buildMenu(self, recording: recorder != nil, shortcut: shortcut.enabled && shortcut.registered ? shortcut.title : nil,
+                       autoPaste: autoPaste, launch: SMAppService.mainApp.status == .enabled)
+            .popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.minY - 4), in: button)
+    }
+
+    static func buildMenu(_ app: App, recording: Bool, shortcut: String?, autoPaste: Bool, launch: Bool) -> NSMenu {
         let menu = NSMenu()
-        func item(_ title: String, _ action: Selector?, checked: Bool = false) {
+        func item(_ title: String, _ symbol: String, _ action: Selector?, checked: Bool = false) {
             let entry = NSMenuItem(title: title, action: action, keyEquivalent: "")
-            entry.target = self
+            entry.target = app
             entry.state = checked ? .on : .off
+            entry.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
             menu.addItem(entry)
         }
-        item("GöyAlma  ·  Speech to Text", nil)
-        if recorder != nil {
-            item("Bitir və yaz", #selector(stop))
-            item("Ləğv et", #selector(cancel))
+        if recording {
+            item("Bitir və yaz", "checkmark", #selector(stop))
+            item("Ləğv et", "xmark", #selector(cancel))
         } else {
-            let start = shortcut.enabled && shortcut.registered ? "Sol klik və ya \(shortcut.title) ilə başla" : "Sol kliklə başla"
-            item(start + ", Space ilə bitir", nil)
+            item(shortcut.map { "Danış  (\($0))" } ?? "Danış", "mic.fill", #selector(start))
             menu.addItem(.separator())
-            item("Ayarlar…", #selector(openSettings))
-            item("Kursora avtomatik yaz", #selector(toggle), checked: autoPaste)
-            item("Accessibility icazəsi…", #selector(access))
-            item("Mikrofon icazəsi…", #selector(micSettings))
-            item("Mac açılanda başlat", #selector(login), checked: SMAppService.mainApp.status == .enabled)
+            item("Kursora avtomatik yaz", "character.cursor.ibeam", #selector(toggle), checked: autoPaste)
+            item("Mac açılanda başlat", "power", #selector(login), checked: launch)
+            menu.addItem(.separator())
+            item("Ayarlar…", "gearshape", #selector(openSettings))
         }
         menu.addItem(.separator())
-        item("Çıxış", #selector(quit))
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.minY - 4), in: button)
+        item("Çıxış", "rectangle.portrait.and.arrow.right", #selector(quit))
+        return menu
+    }
+
+    /// From the menu: wait for it to close, so the field under the cursor has focus again.
+    @objc private func start() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+            guard let self, self.recorder == nil, !self.busy else { return }
+            self.begin()
+        }
     }
 
     /// Builds before 1.3.0 were signed per build, so a granted Accessibility switch could stay on in
@@ -172,16 +201,68 @@ final class App: NSObject, NSApplicationDelegate {
         let key = "accessReset130"
         guard autoPaste, !AXIsProcessTrusted(), !UserDefaults.standard.bool(forKey: key) else { return }
         UserDefaults.standard.set(true, forKey: key)
+        resetAccess()
+        let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+        _ = AXIsProcessTrustedWithOptions(options)
+    }
+
+    private func resetAccess() {
         let reset = Process()
         reset.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
         reset.arguments = ["reset", "Accessibility", Bundle.main.bundleIdentifier ?? "com.itsgoyalma.stt"]
         try? reset.run()
         reset.waitUntilExit()
-        let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
-        _ = AXIsProcessTrustedWithOptions(options)
     }
 
-    @objc private func openSettings() { settingsWindow.present() }
+    private func connectSettings() {
+        let model = settingsModel
+        model.onShortcut = { [weak self] in
+            guard let self else { return }
+            self.shortcut.enabled = model.enabled
+            self.shortcut.modifier = model.modifier
+            self.shortcut.key = model.key
+            model.available = self.shortcut.apply()
+            self.icon(self.recorder == nil ? "mic.fill" : "stop.circle.fill")
+        }
+        model.onAutoPaste = { [weak self] in self?.toggle() }
+        model.onLaunch = { [weak self] in self?.login() }
+        model.onMicrophone = { [weak self] in
+            if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined {
+                AVCaptureDevice.requestAccess(for: .audio) { _ in DispatchQueue.main.async { self?.syncSettings() } }
+            } else { self?.micSettings() }
+        }
+        model.onAccessibility = { [weak self] in self?.access() }
+    }
+
+    private func syncSettings() {
+        let model = settingsModel
+        func set<T: Equatable>(_ path: ReferenceWritableKeyPath<SettingsModel, T>, _ value: T) {
+            if model[keyPath: path] != value { model[keyPath: path] = value }
+        }
+        set(\.enabled, shortcut.enabled)
+        set(\.modifier, shortcut.modifier)
+        set(\.key, shortcut.key)
+        set(\.available, shortcut.registered || !shortcut.enabled)
+        set(\.autoPaste, autoPaste)
+        set(\.launch, SMAppService.mainApp.status == .enabled)
+        switch AVCaptureDevice.authorizationStatus(for: .audio) {
+        case .authorized: set(\.microphone, .granted)
+        case .notDetermined: set(\.microphone, .needed)
+        default: set(\.microphone, .denied)
+        }
+        set(\.accessibility, AXIsProcessTrusted() ? .granted : .needed)
+    }
+
+    @objc private func openSettings() {
+        syncSettings()
+        settingsWindow.present()
+        // Permissions change in System Settings, outside the app: keep the window truthful while it is open.
+        accessTimer?.invalidate()
+        accessTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] timer in
+            guard let self, self.settingsWindow.window?.isVisible == true else { timer.invalidate(); return }
+            self.syncSettings()
+        }
+    }
 
     @objc private func toggle() {
         UserDefaults.standard.set(autoPaste, forKey: "copyOnly")

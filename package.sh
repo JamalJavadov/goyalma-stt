@@ -3,10 +3,10 @@ set -euo pipefail
 app="GöyAlma Speech to Text.app"
 test -f "build/$app/Contents/Resources/model.bin"
 codesign --verify --strict "build/$app"
-stage=$(mktemp -d build/stage.XXXXXX)
-cp -cR "build/$app" "$stage/"
-ln -s /Applications "$stage/Applications"
-image=build/GoyAlma-Speech-to-Text-1.3.0-macOS.dmg
-hdiutil create -fs HFS+ -volname "GöyAlma Speech to Text" -srcfolder "$stage" -format ULFO "$image"
+image=build/GoyAlma-Speech-to-Text-1.4.0-macOS.dmg
+rsvg-convert art/dmg.svg > build/dmg.png
+rsvg-convert -z 2 art/dmg.svg > build/dmg@2x.png
+tiffutil -cathidpicheck build/dmg.png build/dmg@2x.png -out build/dmg.tiff
+rm -f "$image"
+${DMGBUILD:-dmgbuild} -s art/dmg.py -D app="build/$app" "GöyAlma Speech to Text" "$image"
 hdiutil verify "$image"
-rm -rf "$stage"

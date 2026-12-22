@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="420" viewBox="0 0 660 420">
+<defs>
+    <linearGradient id="tile" x1="185" y1="74" x2="830" y2="924" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1D4299"/><stop offset=".5" stop-color="#06164D"/><stop offset="1" stop-color="#0B1220"/>
+    </linearGradient>
+    <linearGradient id="apple" x1="367" y1="304" x2="654" y2="778" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#89BEFF"/><stop offset=".5" stop-color="#347AFF"/><stop offset="1" stop-color="#1C4FD5"/>
+    </linearGradient>
+    <linearGradient id="leaf" x1="621" y1="202" x2="536" y2="309" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#DCEAFF"/><stop offset="1" stop-color="#69A8FF"/>
+    </linearGradient>
+  <linearGradient id="bg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#0A1120"/><stop offset=".6" stop-color="#0D1C44"/><stop offset="1" stop-color="#17306E"/></linearGradient>
+<radialGradient id="glow" cx=".85" cy="-.05" r=".8"><stop offset="0" stop-color="#1E5BFF" stop-opacity=".38"/><stop offset="1" stop-color="#1E5BFF" stop-opacity="0"/></radialGradient></defs>
+<rect width="660" height="420" fill="url(#bg)"/><rect width="660" height="420" fill="url(#glow)"/>
+<text x="330" y="50" font-family="'SF Pro Text','Helvetica Neue',Arial,sans-serif" font-size="24" font-weight="700" fill="#F8FAFF" text-anchor="middle">GöyAlma Speech to Text</text>
+<text x="330" y="74" font-family="'SF Pro Text','Helvetica Neue',Arial,sans-serif" font-size="14" font-weight="400" fill="#C3D0E8" text-anchor="middle">Proqramı Applications qovluğuna sürüklə</text>
+<rect x="90" y="108" width="160" height="184" rx="20" fill="#DCEAFF" fill-opacity=".9"/><rect x="410" y="108" width="160" height="184" rx="20" fill="#DCEAFF" fill-opacity=".9"/>
+<path d="M272 200H384M368 184l16 16-16 16" fill="none" stroke="#89BEFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="330" y="336" font-family="'SF Pro Text','Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="600" fill="#F8FAFF" text-anchor="middle">İlk açılışda macOS xəbərdarlıq göstərsə:</text>
+<text x="330" y="358" font-family="'SF Pro Text','Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="400" fill="#C3D0E8" text-anchor="middle">System Settings → Privacy &amp; Security → Open Anyway</text>
+<text x="330" y="390" font-family="'SF Pro Text','Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="400" fill="#89BEFF" text-anchor="middle">Açıq kod: github.com/JamalJavadov/goyalma-stt</text>
+</svg>
